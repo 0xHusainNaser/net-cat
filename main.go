@@ -21,8 +21,10 @@ type Conn struct {
 }
 
 type Message struct {
-	body   string
-	sender net.Conn
+	body      string
+	username  string
+	timestamp string
+	sender    net.Conn
 }
 
 var (
@@ -47,9 +49,9 @@ func Check(err error, message string) {
 	}
 }
 
-func ChatWriter(m string, s net.Conn) {
+func ChatWriter(m string, time string, user string, conn net.Conn) {
 	ChatMutex.Lock()
-	Chat = append(Chat, Message{body: m, sender: s})
+	Chat = append(Chat, Message{body: m, username: user, timestamp: time, sender: conn})
 	ChatMutex.Unlock()
 	ChatSignal.Signal()
 }
@@ -72,19 +74,24 @@ func RemoveConnection(conn net.Conn) {
 	ConnectionsMutex.Unlock()
 }
 
-func WriteHistory(con net.Conn, r *bufio.Reader) {
+func WriteHistory(con net.Conn, r *bufio.Reader) error {
 	con.Write([]byte("Server: Do you want to see the chat history? [Y/n]: "))
 	res, err := r.ReadString('\n')
-	if len(res) == 1 {
-		return
+	if err != nil {
+		return err
 	}
+	if len(res) == 1 {
+		return nil
+	}
+	
 	res = strings.ToLower(strings.TrimSpace(strings.Fields(res)[0]))
 
-	if err == nil && res == "y" || res == "yes" {
+	if res == "y" || res == "yes" {
 		for _, m := range Chat {
-			con.Write([]byte(m.body))
+			con.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
 		}
 	}
+	return nil
 }
 
 func UpdateUserName(connection net.Conn, user string) {
@@ -95,10 +102,22 @@ func UpdateUserName(connection net.Conn, user string) {
 	}
 }
 
+func CheckUserName(user string) bool {
+	ConnectionsMutex.Lock()
+	defer ConnectionsMutex.Unlock()
+	for _, c := range Connections {
+		if c.username == user {
+			return true
+		}
+	}
+	return false
+}
+
 func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 	var userName string // if doesnt work please use userName := ""
 	var err error
 	for len(userName) < 3 || len(userName) > 20 {
+	beggining:
 		connection.Write([]byte("\nServer: Please enter your name, must be at <3-20> characters long: "))
 		userName, err = reader.ReadString('\n')
 		if err != nil {
@@ -107,7 +126,16 @@ func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 		if len(userName) == 1 {
 			continue
 		}
+
+		temp := strings.Fields(strings.TrimSpace(userName))
+
+		if len(temp) == 0 {
+			goto beggining
+		}
 		userName = strings.Fields(strings.TrimSpace(userName))[0]
+		if CheckUserName(userName) {
+			goto beggining
+		}
 	}
 	return userName, nil
 }
@@ -122,24 +150,28 @@ func HandleConnection(connection net.Conn) {
 		connection.Write([]byte("Server: connection faild to read username"))
 		return
 	}
-	WriteHistory(connection, reader)
 
 	connection.Write([]byte("Server: you have joind the the channel\n"))
 
 	// adding the connection to the connections
 	AddConnection(connection)
 	UpdateUserName(connection, userName)
+	defer RemoveConnection(connection)
+	err = WriteHistory(connection, reader)
+
+	if err != nil {
+		return
+	}
 
 	// broadcasting
-	ChatWriter(fmt.Sprintf("[%s] Server: %s has joined the channel\n", time.Now().Format("2006-01-02 15:04:05"), userName), connection)
+	ChatWriter(fmt.Sprintf("%s has joined the channel\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
 	defer func() {
-		ChatWriter(fmt.Sprintf("[%s] Server: %s has left the channel\n", time.Now().Format("2006-01-02 15:04:05"), userName), connection)
+		ChatWriter(fmt.Sprintf("%s has left the channel\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
 	}()
 
 	for {
 		message, err := reader.ReadString('\n')
 		if err != nil {
-			RemoveConnection(connection)
 			return
 		}
 		if strings.TrimSpace(message) == "/rename" {
@@ -150,7 +182,7 @@ func HandleConnection(connection net.Conn) {
 				connection.Write([]byte("Server: connection faild to read username"))
 				return
 			}
-			ChatWriter(fmt.Sprintf("[%s][%s]: %s changed his name to %s\n", time.Now().Format("2006-01-02 15:04:05"), "Server", temp, userName), nil)
+			ChatWriter(fmt.Sprintf("%s changed his name to %s\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "Server", nil)
 			UpdateUserName(connection, userName)
 			continue
 		}
@@ -159,7 +191,7 @@ func HandleConnection(connection net.Conn) {
 			return
 		}
 
-		ChatWriter(fmt.Sprintf("[%s][%s]: %s", time.Now().Format("2006-01-02 15:04:05"), userName, message), connection)
+		ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
 	}
 }
 
@@ -169,11 +201,20 @@ func UpdateConnections() {
 		ChatSignal.Wait()
 		ChatSignal.L.Unlock()
 
-		ConnectionsMutex.Lock()
 		m := Chat[len(Chat)-1]
+		if len(strings.TrimSpace(m.body)) == 0 {
+			if len(Chat) != 0 {
+				Chat = Chat[:len(Chat)-1]
+			} else {
+				Chat = []Message{}
+			}
+			m.sender.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), m.username)))
+			continue
+		}
+		ConnectionsMutex.Lock()
 		for _, c := range Connections {
 			if c.connection != m.sender {
-				c.connection.Write([]byte("\n" + m.body))
+				c.connection.Write([]byte("\n" + fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
 			}
 			c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
 		}
@@ -207,3 +248,5 @@ func main() {
 	go UpdateConnections()
 	select {}
 }
+
+// please remove the optional history, it has some bugs
