@@ -15,6 +15,11 @@ const (
 	HOST                = "localhost"
 )
 
+type Conn struct {
+	connection net.Conn
+	username   string
+}
+
 type Message struct {
 	body   string
 	sender net.Conn
@@ -23,7 +28,7 @@ type Message struct {
 var (
 	Port             = "5050"
 	Chat             []Message
-	Connections      []net.Conn
+	Connections      []*Conn
 	ChatSignal       = sync.NewCond(&sync.Mutex{})
 	ChatMutex        sync.Mutex
 	ConnectionsMutex sync.Mutex
@@ -51,15 +56,15 @@ func ChatWriter(m string, s net.Conn) {
 
 func AddConnection(conn net.Conn) {
 	ConnectionsMutex.Lock()
-	Connections = append(Connections, conn)
+	Connections = append(Connections, &Conn{connection: conn})
 	ConnectionsMutex.Unlock()
 }
 
 func RemoveConnection(conn net.Conn) {
 	ConnectionsMutex.Lock()
-	var temp []net.Conn
+	var temp []*Conn
 	for _, c := range Connections {
-		if c != conn {
+		if c.connection != conn {
 			temp = append(temp, c)
 		}
 	}
@@ -82,34 +87,48 @@ func WriteHistory(con net.Conn, r *bufio.Reader) {
 	}
 }
 
-func HandleConnection(connection net.Conn) {
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
+func UpdateUserName(connection net.Conn, user string) {
+	for _, c := range Connections {
+		if c.connection == connection {
+			c.username = user
+		}
+	}
+}
 
+func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 	var userName string // if doesnt work please use userName := ""
 	var err error
-
-	// reading the username
 	for len(userName) < 3 || len(userName) > 20 {
-		connection.Write([]byte("Server: Please enter your name, must be at <3-20> characters long:"))
+		connection.Write([]byte("\nServer: Please enter your name, must be at <3-20> characters long: "))
 		userName, err = reader.ReadString('\n')
 		if err != nil {
-			fmt.Println("Connection Faild.", connection.RemoteAddr())
-			connection.Write([]byte("Server: connection faild to read username"))
-			return
+			return "", err
 		}
 		if len(userName) == 1 {
 			continue
 		}
 		userName = strings.Fields(strings.TrimSpace(userName))[0]
 	}
+	return userName, nil
+}
 
+func HandleConnection(connection net.Conn) {
+	defer connection.Close()
+	reader := bufio.NewReader(connection)
+	// reading the username
+	userName, err := GetUserName(connection, reader)
+	if err != nil {
+		fmt.Println("Connection Faild.", connection.RemoteAddr())
+		connection.Write([]byte("Server: connection faild to read username"))
+		return
+	}
 	WriteHistory(connection, reader)
 
 	connection.Write([]byte("Server: you have joind the the channel\n"))
 
 	// adding the connection to the connections
 	AddConnection(connection)
+	UpdateUserName(connection, userName)
 
 	// broadcasting
 	ChatWriter(fmt.Sprintf("[%s] Server: %s has joined the channel\n", time.Now().Format("2006-01-02 15:04:05"), userName), connection)
@@ -123,6 +142,19 @@ func HandleConnection(connection net.Conn) {
 			RemoveConnection(connection)
 			return
 		}
+		if message == "/rename\n" {
+			temp := userName
+			userName, err = GetUserName(connection, reader)
+			if err != nil {
+				fmt.Println("Connection Faild.", connection.RemoteAddr())
+				connection.Write([]byte("Server: connection faild to read username"))
+				return
+			}
+			ChatWriter(fmt.Sprintf("[%s] %s: %s changed his name to %s\n", time.Now().Format("2006-01-02 15:04:05"), "Server", temp, userName), nil)
+			UpdateUserName(connection, userName)
+			continue
+		}
+
 		ChatWriter(fmt.Sprintf("[%s] %s: %s", time.Now().Format("2006-01-02 15:04:05"), userName, message), connection)
 	}
 }
@@ -136,9 +168,10 @@ func UpdateConnections() {
 		ConnectionsMutex.Lock()
 		m := Chat[len(Chat)-1]
 		for _, c := range Connections {
-			if c != m.sender {
-				c.Write([]byte(m.body))
+			if c.connection != m.sender {
+				c.connection.Write([]byte("\n" + m.body))
 			}
+			c.connection.Write([]byte(fmt.Sprintf("[%s] %s: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
 		}
 		ConnectionsMutex.Unlock()
 	}
