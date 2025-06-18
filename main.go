@@ -150,7 +150,7 @@ func HandleConnection(connection net.Conn) {
 				connection.Write([]byte("Server: connection faild to read username"))
 				return
 			}
-			ChatWriter(fmt.Sprintf("[%s] %s: %s changed his name to %s\n", time.Now().Format("2006-01-02 15:04:05"), "Server", temp, userName), nil)
+			ChatWriter(fmt.Sprintf("[%s][%s]: %s changed his name to %s\n", time.Now().Format("2006-01-02 15:04:05"), "Server", temp, userName), nil)
 			UpdateUserName(connection, userName)
 			continue
 		}
@@ -159,7 +159,7 @@ func HandleConnection(connection net.Conn) {
 			return
 		}
 
-		ChatWriter(fmt.Sprintf("[%s] %s: %s", time.Now().Format("2006-01-02 15:04:05"), userName, message), connection)
+		ChatWriter(fmt.Sprintf("[%s][%s]: %s", time.Now().Format("2006-01-02 15:04:05"), userName, message), connection)
 	}
 }
 
@@ -175,7 +175,7 @@ func UpdateConnections() {
 			if c.connection != m.sender {
 				c.connection.Write([]byte("\n" + m.body))
 			}
-			c.connection.Write([]byte(fmt.Sprintf("[%s] %s: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
+			c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
 		}
 		ConnectionsMutex.Unlock()
 	}
