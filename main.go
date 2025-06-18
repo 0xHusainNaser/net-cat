@@ -142,7 +142,7 @@ func HandleConnection(connection net.Conn) {
 			RemoveConnection(connection)
 			return
 		}
-		if message == "/rename\n" {
+		if strings.TrimSpace(message) == "/rename" {
 			temp := userName
 			userName, err = GetUserName(connection, reader)
 			if err != nil {
@@ -153,6 +153,10 @@ func HandleConnection(connection net.Conn) {
 			ChatWriter(fmt.Sprintf("[%s] %s: %s changed his name to %s\n", time.Now().Format("2006-01-02 15:04:05"), "Server", temp, userName), nil)
 			UpdateUserName(connection, userName)
 			continue
+		}
+
+		if strings.TrimSpace(message) == "/quit" {
+			return
 		}
 
 		ChatWriter(fmt.Sprintf("[%s] %s: %s", time.Now().Format("2006-01-02 15:04:05"), userName, message), connection)
