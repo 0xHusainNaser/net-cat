@@ -75,20 +75,10 @@ func RemoveConnection(conn net.Conn) {
 }
 
 func WriteHistory(con net.Conn, r *bufio.Reader) error {
-	con.Write([]byte("Server: Do you want to see the chat history? [Y/n]: "))
-	res, err := r.ReadString('\n')
-	if err != nil {
-		return err
-	}
-	if len(res) == 1 {
-		return nil
-	}
-	
-	res = strings.ToLower(strings.TrimSpace(strings.Fields(res)[0]))
-
-	if res == "y" || res == "yes" {
-		for _, m := range Chat {
-			con.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
+	for _, m := range Chat {
+		_, err := con.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
+		if err != nil {
+			return err
 		}
 	}
 	return nil
@@ -116,7 +106,7 @@ func CheckUserName(user string) bool {
 func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 	var userName string // if doesnt work please use userName := ""
 	var err error
-	for len(userName) < 3 || len(userName) > 20 {
+	for len(userName) < 3 || len(userName) > 20 || userName == "Server" {
 	beggining:
 		connection.Write([]byte("\nServer: Please enter your name, must be at <3-20> characters long: "))
 		userName, err = reader.ReadString('\n')
@@ -146,8 +136,6 @@ func HandleConnection(connection net.Conn) {
 	// reading the username
 	userName, err := GetUserName(connection, reader)
 	if err != nil {
-		fmt.Println("Connection Faild.", connection.RemoteAddr())
-		connection.Write([]byte("Server: connection faild to read username"))
 		return
 	}
 
@@ -178,17 +166,21 @@ func HandleConnection(connection net.Conn) {
 			temp := userName
 			userName, err = GetUserName(connection, reader)
 			if err != nil {
-				fmt.Println("Connection Faild.", connection.RemoteAddr())
-				connection.Write([]byte("Server: connection faild to read username"))
 				return
 			}
-			ChatWriter(fmt.Sprintf("%s changed his name to %s\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "Server", nil)
+			ChatWriter(fmt.Sprintf("{%s} changed his name to {%s}\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "Server", nil)
 			UpdateUserName(connection, userName)
 			continue
 		}
 
 		if strings.TrimSpace(message) == "/quit" {
 			return
+		}
+
+		if strings.TrimSpace(message) == "/history" {
+			if err = WriteHistory(connection, reader); err != nil {
+				return
+			}
 		}
 
 		ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
@@ -199,7 +191,7 @@ func UpdateConnections() {
 	for {
 		ChatSignal.L.Lock()
 		ChatSignal.Wait()
-		ChatSignal.L.Unlock()
+		ChatMutex.Lock()
 
 		m := Chat[len(Chat)-1]
 		if len(strings.TrimSpace(m.body)) == 0 {
@@ -209,16 +201,31 @@ func UpdateConnections() {
 				Chat = []Message{}
 			}
 			m.sender.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), m.username)))
+			ChatMutex.Unlock()
+			ChatSignal.L.Unlock()
 			continue
 		}
 		ConnectionsMutex.Lock()
+		var list []string
+		if strings.TrimSpace(m.body) == "/users" {
+			for _, c := range Connections {
+				list = append(list, c.username)
+			}
+		}
 		for _, c := range Connections {
 			if c.connection != m.sender {
 				c.connection.Write([]byte("\n" + fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
 			}
+			if strings.TrimSpace(m.body) == "/users" {
+				usersMessage := fmt.Sprintf("Currnt users are [%s]\n",strings.Join(list, ", "))
+				c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, "Server", usersMessage)))
+				Chat = append(Chat, Message{body: usersMessage, username: "Server", timestamp: m.timestamp, sender: nil})
+			}
 			c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
 		}
 		ConnectionsMutex.Unlock()
+		ChatMutex.Unlock()
+		ChatSignal.L.Unlock()
 	}
 }
 
