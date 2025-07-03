@@ -1,10 +1,10 @@
 package program
 
 import (
-	"strings"
-	"net"
 	"bufio"
 	"fmt"
+	"net"
+	"strings"
 	"time"
 )
 
@@ -60,8 +60,8 @@ func HandleConnection(connection net.Conn) {
 				return
 			}
 		}
-
-		ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
+		if message != "" {
+			ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
+		}
 	}
 }
-
