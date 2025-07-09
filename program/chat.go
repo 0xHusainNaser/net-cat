@@ -1,11 +1,11 @@
 package program
 
 import (
-	"net"
-	"strings"
 	"fmt"
+	"net"
+	"os"
+	"strings"
 	"time"
-	"bufio"
 )
 
 func ChatWriter(m string, time string, user string, conn net.Conn) {
@@ -28,28 +28,31 @@ func UpdateConnections() {
 			} else {
 				Chat = []Message{}
 			}
-			m.sender.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), m.username)))
+			m.sender.Write([]byte(fmt.Sprintf("[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), m.username)))
 			ChatMutex.Unlock()
 			ChatSignal.L.Unlock()
 			continue
 		}
 		ConnectionsMutex.Lock()
 		var list []string
+		var usersMessage string
 		if strings.TrimSpace(m.body) == "/users" {
 			for _, c := range Connections {
 				list = append(list, c.username)
 			}
+			usersMessage = fmt.Sprintf("Currnt users are [%s]\n", strings.Join(list, ", "))
+			m.sender.Write([]byte(usersMessage))
+			Chat = append(Chat, Message{body: usersMessage, username: "Server", timestamp: m.timestamp, sender: nil})
+			m.body += usersMessage
 		}
 		for _, c := range Connections {
 			if c.connection != m.sender {
-				c.connection.Write([]byte("\n" + fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
+				c.connection.Write([]byte("\n" + fmt.Sprintf("[%s][%s]:%s", m.timestamp, m.username, m.body)))
 			}
-			if strings.TrimSpace(m.body) == "/users" {
-				usersMessage := fmt.Sprintf("Currnt users are [%s]\n",strings.Join(list, ", "))
-				c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, "Server", usersMessage)))
-				Chat = append(Chat, Message{body: usersMessage, username: "Server", timestamp: m.timestamp, sender: nil})
-			}
-			c.connection.Write([]byte(fmt.Sprintf("[%s][%s]: ", time.Now().Format("2006-01-02 15:04:05"), c.username)))
+			// if strings.TrimSpace(m.body) == "/users" {
+			// 	c.connection.Write([]byte(usersMessage))
+			// }
+			c.connection.Write([]byte(fmt.Sprintf("[%s][%s]:", time.Now().Format("2006-01-02 15:04:05"), c.username)))
 		}
 		ConnectionsMutex.Unlock()
 		ChatMutex.Unlock()
@@ -57,9 +60,14 @@ func UpdateConnections() {
 	}
 }
 
-func WriteHistory(con net.Conn, r *bufio.Reader) error {
+func WriteHistory(con net.Conn) error {
 	for _, m := range Chat {
-		_, err := con.Write([]byte(fmt.Sprintf("[%s][%s]: %s", m.timestamp, m.username, m.body)))
+		var err error
+		if m.sender == nil {
+			_, err = con.Write([]byte(m.body))
+		} else {
+			_, err = con.Write([]byte(fmt.Sprintf("[%s][%s]:%s", m.timestamp, m.username, m.body)))
+		}
 		if err != nil {
 			return err
 		}
@@ -67,3 +75,26 @@ func WriteHistory(con net.Conn, r *bufio.Reader) error {
 	return nil
 }
 
+func WelcomeChat(c net.Conn) {
+	if len(LoadedArt) != 0 {
+		c.Write(LoadedArt)
+	} else {
+		content, err := os.ReadFile(ASCII_ART_PATH)
+		if err != nil {
+			c.Write([]byte("Error Loading art. Welcome to TCP chat!"))
+			return
+		}
+		LoadedArt = content
+		c.Write(LoadedArt)
+	}
+}
+
+func InputSanitization(input string) string {
+	var result strings.Builder
+	for _, c := range input {
+		if ((c >= 32) && (c <= 127)) || c == '\n' {
+			result.WriteRune(c)
+		}
+	}
+	return result.String()
+}

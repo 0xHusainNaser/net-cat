@@ -11,28 +11,25 @@ import (
 func HandleConnection(connection net.Conn) {
 	defer connection.Close()
 	reader := bufio.NewReader(connection)
+	WelcomeChat(connection)
 	// reading the username
 	userName, err := GetUserName(connection, reader)
 	if err != nil {
 		return
 	}
-
-	connection.Write([]byte("Server: you have joind the the channel\n"))
-
 	// adding the connection to the connections
 	AddConnection(connection)
 	UpdateUserName(connection, userName)
 	defer RemoveConnection(connection)
-	err = WriteHistory(connection, reader)
-
+	err = WriteHistory(connection)
 	if err != nil {
 		return
 	}
 
 	// broadcasting
-	ChatWriter(fmt.Sprintf("%s has joined the channel\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
+	ChatWriter(fmt.Sprintf("%s has joined our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
 	defer func() {
-		ChatWriter(fmt.Sprintf("%s has left the channel\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
+		ChatWriter(fmt.Sprintf("%s has left our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
 	}()
 
 	for {
@@ -40,6 +37,7 @@ func HandleConnection(connection net.Conn) {
 		if err != nil {
 			return
 		}
+		message = InputSanitization(message)
 		if strings.TrimSpace(message) == "/rename" {
 			temp := userName
 			userName, err = GetUserName(connection, reader)
@@ -56,7 +54,7 @@ func HandleConnection(connection net.Conn) {
 		}
 
 		if strings.TrimSpace(message) == "/history" {
-			if err = WriteHistory(connection, reader); err != nil {
+			if err = WriteHistory(connection); err != nil {
 				return
 			}
 		}

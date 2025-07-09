@@ -1,9 +1,9 @@
 package program
 
 import (
-	"os"
-	"net"
 	"fmt"
+	"net"
+	"os"
 )
 
 func StartServer(args []string) {
