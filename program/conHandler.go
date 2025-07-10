@@ -27,9 +27,9 @@ func HandleConnection(connection net.Conn) {
 	}
 
 	// broadcasting
-	ChatWriter(fmt.Sprintf("%s has joined our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
+	ChatWriter(fmt.Sprintf("%s has joined our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "S", connection)
 	defer func() {
-		ChatWriter(fmt.Sprintf("%s has left our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "Server", connection)
+		ChatWriter(fmt.Sprintf("%s has left our chat...\n", userName), time.Now().Format("2006-01-02 15:04:05"), "S", nil)
 	}()
 
 	for {
@@ -44,7 +44,7 @@ func HandleConnection(connection net.Conn) {
 			if err != nil {
 				return
 			}
-			ChatWriter(fmt.Sprintf("{%s} changed his name to {%s}\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "Server", nil)
+			ChatWriter(fmt.Sprintf("{%s} changed his name to {%s}\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "S", nil)
 			UpdateUserName(connection, userName)
 			continue
 		}
@@ -58,8 +58,9 @@ func HandleConnection(connection net.Conn) {
 				return
 			}
 		}
-		if message != "" {
-			ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
-		}
+		ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
+		// if message != "" {
+		// 	ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
+		// } this will never be used, because the message will alwats atleast contain a "\n" char in it
 	}
 }

@@ -30,7 +30,7 @@ func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 	var err error
 	for len(userName) < 3 || len(userName) > 20 || userName == "Server" {
 	beggining:
-		connection.Write([]byte("\n[ ENTER YOUR NAME ]:"))
+		connection.Write([]byte("[ ENTER YOUR NAME ]:"))
 		userName, err = reader.ReadString('\n')
 		if err != nil {
 			return "", err
