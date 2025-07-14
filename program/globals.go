@@ -1,8 +1,8 @@
 package program
 
 import (
-	"sync"
 	"net"
+	"sync"
 )
 
 type Conn struct {
@@ -17,14 +17,25 @@ type Message struct {
 	sender    net.Conn
 }
 
+type Waiter struct {
+	conn      net.Conn
+	IsAlerted bool
+}
+
+func (w *Waiter) Alert() {
+	w.conn.Write([]byte("You are currently in a waitList please hold untill space is available!"))
+	w.IsAlerted = true
+}
+
 var (
 	Port             = "5050"
 	Chat             []Message
 	Connections      []*Conn
 	ChatSignal       = sync.NewCond(&sync.Mutex{})
+	ConnectionSignal = sync.NewCond(&sync.Mutex{})
 	ChatMutex        sync.Mutex
 	ConnectionsMutex sync.Mutex
 	LastWriter       net.Conn
+	WaitList         []*Waiter
+	MaxUsers         = 3
 )
-
-

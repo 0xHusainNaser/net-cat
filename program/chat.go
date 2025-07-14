@@ -57,9 +57,14 @@ func UpdateConnections() {
 			m.body += usersMessage
 		}
 		for _, c := range Connections {
-			if c.connection != m.sender || m.username == "S" {
+
+			if len(c.username) < 3 {
+				continue
+			}
+
+			if c.connection != m.sender {
 				if m.username == "S" {
-					c.connection.Write([]byte(m.body))
+					c.connection.Write([]byte("\n" + m.body))
 				} else {
 					c.connection.Write([]byte("\n" + fmt.Sprintf("[%s][%s]:%s", m.timestamp, m.username, m.body)))
 				}

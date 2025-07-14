@@ -9,6 +9,7 @@ func AddConnection(conn net.Conn) {
 	ConnectionsMutex.Lock()
 	Connections = append(Connections, &Conn{connection: conn})
 	ConnectionsMutex.Unlock()
+	ConnectionSignal.Signal()
 }
 
 func RemoveConnection(conn net.Conn) {
@@ -21,16 +22,49 @@ func RemoveConnection(conn net.Conn) {
 	}
 	Connections = temp
 	ConnectionsMutex.Unlock()
+	ConnectionSignal.Signal()
 }
 
 func AcceptConnections(l net.Listener) {
+	go WaitRoom()
 	for {
 		connection, err := l.Accept()
 		if err != nil {
 			fmt.Println("Connection Error:", err)
 			continue
 		}
-		go HandleConnection(connection)
+		WaitList = append(WaitList, &Waiter{conn: connection, IsAlerted: false})
+		ConnectionSignal.Signal()
 	}
 }
 
+func WaitRoom() { // dev
+	for {
+		for _, w := range WaitList {
+			if len(Connections) < 3 {
+				go HandleConnection(w.conn)
+				WaitList = RemoveWatier(WaitList, w)
+				ConnectionSignal.L.Lock()
+				ConnectionSignal.Wait()
+				ConnectionSignal.L.Unlock()
+			} else if !w.IsAlerted {
+				w.Alert()
+			}
+		}
+		if len(Connections) == 3 {
+			ConnectionSignal.L.Lock()
+			ConnectionSignal.Wait()
+			ConnectionSignal.L.Unlock()
+		}
+	}
+}
+
+func RemoveWatier(list []*Waiter, wtr *Waiter) []*Waiter {
+	var res []*Waiter
+	for _, w := range list {
+		if w != wtr {
+			res = append(res, w)
+		}
+	}
+	return res
+}

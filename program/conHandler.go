@@ -10,6 +10,9 @@ import (
 
 func HandleConnection(connection net.Conn) {
 	defer connection.Close()
+	AddConnection(connection)
+	// ConnectionSignal.Signal()
+	defer RemoveConnection(connection)
 	reader := bufio.NewReader(connection)
 	WelcomeChat(connection)
 	// reading the username
@@ -18,9 +21,7 @@ func HandleConnection(connection net.Conn) {
 		return
 	}
 	// adding the connection to the connections
-	AddConnection(connection)
 	UpdateUserName(connection, userName)
-	defer RemoveConnection(connection)
 	err = WriteHistory(connection)
 	if err != nil {
 		return
