@@ -12,7 +12,7 @@ func ChatWriter(m string, time string, user string, conn net.Conn) {
 	ChatMutex.Lock()
 	Chat = append(Chat, Message{body: m, username: user, timestamp: time, sender: conn})
 	ChatMutex.Unlock()
-	ChatSignal.Signal()
+	ChatSignal.Broadcast()
 }
 
 func UpdateConnections() {

@@ -9,7 +9,7 @@ func AddConnection(conn net.Conn) {
 	ConnectionsMutex.Lock()
 	Connections = append(Connections, &Conn{connection: conn})
 	ConnectionsMutex.Unlock()
-	ConnectionSignal.Signal()
+	ConnectionSignal.Broadcast()
 }
 
 func RemoveConnection(conn net.Conn) {
@@ -22,7 +22,7 @@ func RemoveConnection(conn net.Conn) {
 	}
 	Connections = temp
 	ConnectionsMutex.Unlock()
-	ConnectionSignal.Signal()
+	ConnectionSignal.Broadcast()
 }
 
 func AcceptConnections(l net.Listener) {
@@ -36,7 +36,7 @@ func AcceptConnections(l net.Listener) {
 		}
 		WaitMutex.Lock()
 		WaitList = append(WaitList, &Waiter{conn: connection, IsAlerted: false})
-		ConnectionSignal.Signal()
+		ConnectionSignal.Broadcast()
 		WaitMutex.Unlock()
 	}
 }

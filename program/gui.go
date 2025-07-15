@@ -21,6 +21,7 @@ func CreateGui() {
 	go updateChatView(g)
 	go updateMembersView(g)
 	go UpdateWaitList(g)
+	go UpdateTimestamp(g)
 	// Start the main loop
 	if err := g.MainLoop(); err != nil && err != gocui.ErrQuit {
 		Check(err, "ERROR: faild to start GUI main loop")
@@ -28,7 +29,6 @@ func CreateGui() {
 }
 
 func layout(g *gocui.Gui) error {
-	println("\n\n\n\n")
 	maxX, maxY := g.Size()
 
 	// Width calculations
@@ -93,7 +93,6 @@ func quit(g *gocui.Gui, v *gocui.View) error {
 		if c.connection != nil {
 			c.connection.Close()
 		}
-
 	}
 	return gocui.ErrQuit
 }
@@ -102,6 +101,7 @@ func updateChatView(g *gocui.Gui) {
 	for {
 		ChatSignal.L.Lock()
 		ChatSignal.Wait()
+		ChatSignal.L.Unlock()
 		ChatMutex.Lock()
 		g.Update(func(g *gocui.Gui) error {
 			v, err := g.View("chat")
@@ -111,16 +111,25 @@ func updateChatView(g *gocui.Gui) {
 			v.Clear()
 			for _, msg := range Chat {
 				if msg.username == "S" {
-					fmt.Fprintf(v, "[%s]: %s\n", msg.timestamp, msg.body)
+					fmt.Fprintf(v, "[%s]: %s", msg.timestamp, msg.body)
 				} else {
-					fmt.Fprintf(v, "[%s][%s]: %s\n", msg.timestamp, msg.username, msg.body)
+					fmt.Fprintf(v, "[%s][%s]: %s", msg.timestamp, msg.username, msg.body)
 				}
 			}
+			
+			_, y := v.Size()
+			totalLines := len(Chat)
+			if totalLines > y {
+				v.SetOrigin(0, totalLines - y)
+				v.SetCursor(0, y-1)
+			} else {
+				v.SetOrigin(0, 0)
+				v.SetCursor(0, totalLines-1)
+			}
+
 			return nil
 		})
 		ChatMutex.Unlock()
-		ChatSignal.L.Unlock()
-		time.Sleep(500 * time.Millisecond)
 	}
 }
 
@@ -149,38 +158,45 @@ func updateMembersView(g *gocui.Gui) {
 			}
 			return nil
 		})
-		time.Sleep(1 * time.Second)
+		time.Sleep(500 * time.Millisecond)
 	}
 }
 
 func UpdateWaitList(g *gocui.Gui) {
-	WaitMutex.Lock()
-	defer WaitMutex.Unlock()
+	for {
+		WaitMutex.Lock()
 
-	g.Update(func(g *gocui.Gui) error {
-		v, err := g.View("waitlist")
-		if err != nil {
-			return err
-		}
-		v.Clear()
-		if len(WaitList) == 0 {
-			fmt.Fprintln(v, "No users in waitlist")
-		} else {
-			fmt.Fprintln(v, "Users in waitlist:%d", len(WaitList))
-		}
-		return nil
-	})
+		g.Update(func(g *gocui.Gui) error {
+			v, err := g.View("waitlist")
+			if err != nil {
+				return err
+			}
+			v.Clear()
+			if len(WaitList) == 0 {
+				fmt.Fprintln(v, "No users in waitlist")
+			} else {
+				fmt.Fprintf(v, "Users in waitlist:%d\n", len(WaitList))
+			}
+			return nil
+		})
+		WaitMutex.Unlock()
+		time.Sleep(500 * time.Millisecond)
+	}
 }
 
 func UpdateTimestamp(g *gocui.Gui) {
-	g.Update(func(g *gocui.Gui) error {
-		v, err := g.View("timestamp")
-		if err != nil {
-			return err
-		}
-		v.Clear()
-		currentTime := time.Now().Format("15:04:05")
-		fmt.Fprintln(v, "Current Time:", currentTime)
-		return nil
-	})
+	for {
+		g.Update(func(g *gocui.Gui) error {
+			v, err := g.View("timestamp")
+			if err != nil {
+				return err
+			}
+			v.Clear()
+			currentTime := time.Now().Format("15:04:05")
+			fmt.Fprintln(v, "Current Time:", currentTime)
+			return nil
+		})
+		time.Sleep(500 * time.Millisecond)
+	}
 }
+

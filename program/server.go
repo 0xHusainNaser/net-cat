@@ -1,7 +1,6 @@
 package program
 
 import (
-	"fmt"
 	"net"
 	"os"
 )
@@ -16,7 +15,7 @@ func StartServer(args []string) {
 	listener, err := net.Listen("tcp", HOST+":"+Port)
 	Check(err, "ERROR: faild to initiate server")
 	defer listener.Close()
-	fmt.Println("listening on", HOST+":"+Port, fmt.Sprintf(", Use netcat to join: 'nc %s %s'", HOST, Port))
+	// fmt.Println("listening on", HOST+":"+Port, fmt.Sprintf(", Use netcat to join: 'nc %s %s'", HOST, Port))
 	go AcceptConnections(listener)
 	go UpdateConnections()
 	select {}
