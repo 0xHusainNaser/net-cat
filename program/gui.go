@@ -20,6 +20,7 @@ func CreateGui() {
 	}
 	go updateChatView(g)
 	go updateMembersView(g)
+	go UpdateWaitList(g)
 	// Start the main loop
 	if err := g.MainLoop(); err != nil && err != gocui.ErrQuit {
 		Check(err, "ERROR: faild to start GUI main loop")
@@ -27,9 +28,19 @@ func CreateGui() {
 }
 
 func layout(g *gocui.Gui) error {
+	println("\n\n\n\n")
 	maxX, maxY := g.Size()
 
-	if v, err := g.SetView("commands", 0, 0, maxX/5-1, maxY-5); err != nil {
+	// Width calculations
+	leftW := maxX / 5
+	centerW := maxX * 3 / 5
+	rightX := leftW + centerW
+
+	// Vertical split
+	halfH := maxY / 2
+
+	// --- Left side (commands + timestamp) ---
+	if v, err := g.SetView("commands", 0, 0, leftW-1, halfH-1); err != nil {
 		if err != gocui.ErrUnknownView {
 			return err
 		}
@@ -40,7 +51,16 @@ func layout(g *gocui.Gui) error {
 		fmt.Fprintln(v, "/history - Show chat history")
 	}
 
-	if v, err := g.SetView("chat", maxX/5, 0, maxX*3/5-1, maxY-5); err != nil {
+	if v, err := g.SetView("timestamp", 0, halfH, leftW-1, maxY-1); err != nil {
+		if err != gocui.ErrUnknownView {
+			return err
+		}
+		v.Title = "Timestamp"
+		v.Wrap = true
+	}
+
+	// --- Center chat box ---
+	if v, err := g.SetView("chat", leftW, 0, rightX-1, maxY-1); err != nil {
 		if err != gocui.ErrUnknownView {
 			return err
 		}
@@ -48,11 +68,20 @@ func layout(g *gocui.Gui) error {
 		v.Wrap = true
 	}
 
-	if v, err := g.SetView("members", maxX*3/5, 0, maxX-1, maxY-5); err != nil {
+	// --- Right side (members + waitlist) ---
+	if v, err := g.SetView("members", rightX, 0, maxX-1, halfH-1); err != nil {
 		if err != gocui.ErrUnknownView {
 			return err
 		}
 		v.Title = "Online Members"
+		v.Wrap = true
+	}
+
+	if v, err := g.SetView("waitlist", rightX, halfH, maxX-1, maxY-1); err != nil {
+		if err != gocui.ErrUnknownView {
+			return err
+		}
+		v.Title = "Waitlist"
 		v.Wrap = true
 	}
 
@@ -122,4 +151,36 @@ func updateMembersView(g *gocui.Gui) {
 		})
 		time.Sleep(1 * time.Second)
 	}
+}
+
+func UpdateWaitList(g *gocui.Gui) {
+	WaitMutex.Lock()
+	defer WaitMutex.Unlock()
+
+	g.Update(func(g *gocui.Gui) error {
+		v, err := g.View("waitlist")
+		if err != nil {
+			return err
+		}
+		v.Clear()
+		if len(WaitList) == 0 {
+			fmt.Fprintln(v, "No users in waitlist")
+		} else {
+			fmt.Fprintln(v, "Users in waitlist:%d", len(WaitList))
+		}
+		return nil
+	})
+}
+
+func UpdateTimestamp(g *gocui.Gui) {
+	g.Update(func(g *gocui.Gui) error {
+		v, err := g.View("timestamp")
+		if err != nil {
+			return err
+		}
+		v.Clear()
+		currentTime := time.Now().Format("15:04:05")
+		fmt.Fprintln(v, "Current Time:", currentTime)
+		return nil
+	})
 }
