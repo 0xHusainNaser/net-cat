@@ -45,7 +45,7 @@ func HandleConnection(connection net.Conn) {
 			if err != nil {
 				return
 			}
-			ChatWriter(fmt.Sprintf("{%s} changed his name to {%s}\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "S", nil)
+			ChatWriter(fmt.Sprintf("{%s} changed his name to {%s}\n", temp, userName), time.Now().Format("2006-01-02 15:04:05"), "S", connection)
 			UpdateUserName(connection, userName)
 			continue
 		}

@@ -6,6 +6,7 @@ import (
 )
 
 func main() {
+	go p.CreateGui()
 	p.StartServer(os.Args)
 }
 

@@ -23,7 +23,7 @@ type Waiter struct {
 }
 
 func (w *Waiter) Alert() {
-	w.conn.Write([]byte("You are currently in a waitList please hold untill space is available!"))
+	w.conn.Write([]byte("You are currently in a waitList please hold untill space is available!\n"))
 	w.IsAlerted = true
 }
 
@@ -37,5 +37,6 @@ var (
 	ConnectionsMutex sync.Mutex
 	LastWriter       net.Conn
 	WaitList         []*Waiter
+	WaitMutex        sync.Mutex
 	MaxUsers         = 3
 )

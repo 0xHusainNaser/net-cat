@@ -27,19 +27,23 @@ func RemoveConnection(conn net.Conn) {
 
 func AcceptConnections(l net.Listener) {
 	go WaitRoom()
+
 	for {
 		connection, err := l.Accept()
 		if err != nil {
 			fmt.Println("Connection Error:", err)
 			continue
 		}
+		WaitMutex.Lock()
 		WaitList = append(WaitList, &Waiter{conn: connection, IsAlerted: false})
 		ConnectionSignal.Signal()
+		WaitMutex.Unlock()
 	}
 }
 
 func WaitRoom() { // dev
 	for {
+		WaitMutex.Lock()
 		for _, w := range WaitList {
 			if len(Connections) < 3 {
 				go HandleConnection(w.conn)
@@ -51,6 +55,7 @@ func WaitRoom() { // dev
 				w.Alert()
 			}
 		}
+		WaitMutex.Unlock()
 		if len(Connections) == 3 {
 			ConnectionSignal.L.Lock()
 			ConnectionSignal.Wait()
