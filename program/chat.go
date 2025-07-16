@@ -31,6 +31,7 @@ func UpdateConnections() {
 		ChatSignal.L.Lock()
 		ChatSignal.Wait()
 		ChatMutex.Lock()
+		ChatSignal.Broadcast()
 
 		m := Chat[len(Chat)-1]
 		if len(strings.TrimSpace(m.body)) == 0 {
@@ -126,7 +127,7 @@ func WelcomeChat(c net.Conn) {
 	} else {
 		content, err := os.ReadFile(ASCII_ART_PATH)
 		if err != nil {
-			c.Write([]byte("Error Loading art. Welcome to TCP chat!"))
+			c.Write([]byte("Error Loading art. Welcome to TCP chat!\n"))
 			return
 		}
 		LoadedArt = content

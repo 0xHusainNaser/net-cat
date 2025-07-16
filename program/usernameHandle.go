@@ -28,27 +28,29 @@ func CheckUserName(user string) bool {
 func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 	var userName string // if doesnt work please use userName := ""
 	var err error
-	for len(userName) < 3 || len(userName) > 20 || userName == "Server" {
-	beggining:
+	for {
 		connection.Write([]byte("[ ENTER YOUR NAME ]:"))
 		userName, err = reader.ReadString('\n')
 		if err != nil {
 			return "", err
 		}
 		userName = InputSanitization(userName)
-		if len(userName) == 1 || strings.Contains(userName, " ") {
+		temp := strings.Fields(strings.TrimSpace(userName))
+		if len(userName) == 1 || len(temp) == 0 {
 			userName = ""
+			connection.Write([]byte("ERROR: username is empty\n"))
 			continue
 		}
-
-		temp := strings.Fields(strings.TrimSpace(userName))
-
-		if len(temp) == 0 {
-			goto beggining
+		if strings.Contains(userName, " ") {
+			userName = ""
+			connection.Write([]byte("ERROR: username can not contain spaces\n"))
+			continue
 		}
-		userName = strings.Fields(strings.TrimSpace(userName))[0]
-		if CheckUserName(userName) {
-			goto beggining
+		userName = strings.TrimSpace(userName)
+		if !(len(userName) < 3 || len(userName) > 20) {
+			break
+		} else {
+			connection.Write([]byte("ERROR: username is too short or long!\n"))
 		}
 	}
 	return userName, nil

@@ -102,34 +102,38 @@ func updateChatView(g *gocui.Gui) {
 		ChatSignal.L.Lock()
 		ChatSignal.Wait()
 		ChatSignal.L.Unlock()
+
 		ChatMutex.Lock()
 		g.Update(func(g *gocui.Gui) error {
 			v, err := g.View("chat")
 			if err != nil {
+				ChatMutex.Unlock()
 				return err
 			}
 			v.Clear()
+
 			for _, msg := range Chat {
 				if msg.username == "S" {
-					fmt.Fprintf(v, "[%s]: %s", msg.timestamp, msg.body)
+					fmt.Fprintf(v, "\033[32m[%s]: %s\033[0m", msg.timestamp, msg.body)
 				} else {
 					fmt.Fprintf(v, "[%s][%s]: %s", msg.timestamp, msg.username, msg.body)
 				}
 			}
-			
+
+			// Scroll to the bottom
 			_, y := v.Size()
 			totalLines := len(Chat)
 			if totalLines > y {
-				v.SetOrigin(0, totalLines - y)
+				v.SetOrigin(0, totalLines-y)
 				v.SetCursor(0, y-1)
 			} else {
 				v.SetOrigin(0, 0)
 				v.SetCursor(0, totalLines-1)
 			}
 
+			ChatMutex.Unlock()
 			return nil
 		})
-		ChatMutex.Unlock()
 	}
 }
 
