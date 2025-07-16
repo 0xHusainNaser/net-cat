@@ -47,6 +47,12 @@ func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 			continue
 		}
 		userName = strings.TrimSpace(userName)
+		// checkUserNAme was messing
+		if CheckUserName(userName) {
+			connection.Write([]byte("ERROR: username is already taken\n"))
+			userName = ""
+			continue
+		}
 		if !(len(userName) < 3 || len(userName) > 20) {
 			break
 		} else {
