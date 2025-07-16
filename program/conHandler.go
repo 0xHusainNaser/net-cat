@@ -59,6 +59,10 @@ func HandleConnection(connection net.Conn) {
 				return
 			}
 		}
+		if strings.TrimSpace(message) == "/help" {
+			helpMessage := "Available Commands:\n/rename   - Change your username\n/quit     - Leave the chat\n/history  - View previous messages\n/help     - Show this help message\n"
+			connection.Write([]byte(helpMessage))
+		}
 		ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
 		// if message != "" {
 		// 	ChatWriter(message, time.Now().Format("2006-01-02 15:04:05"), userName, connection)
