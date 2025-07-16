@@ -46,9 +46,10 @@ func layout(g *gocui.Gui) error {
 		}
 		v.Title = "Usable Commands"
 		v.Wrap = true
-		fmt.Fprintln(v, "/rename  - Rename yourself")
-		fmt.Fprintln(v, "/quit    - Quit the chat")
-		fmt.Fprintln(v, "/history - Show chat history")
+		fmt.Fprintln(v, "/help    - Show this help message")
+		fmt.Fprintln(v, "/rename  - Change your username")
+		fmt.Fprintln(v, "/quit    - Leave the chat")
+		fmt.Fprintln(v, "/history - View previous messages")
 	}
 
 	if v, err := g.SetView("timestamp", 0, halfH, leftW-1, maxY-1); err != nil {
@@ -203,4 +204,3 @@ func UpdateTimestamp(g *gocui.Gui) {
 		time.Sleep(500 * time.Millisecond)
 	}
 }
-
