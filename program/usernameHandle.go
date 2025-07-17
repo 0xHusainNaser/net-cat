@@ -34,7 +34,7 @@ func GetUserName(connection net.Conn, reader *bufio.Reader) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		userName = InputSanitization(userName)
+		userName, _ = InputSanitization(userName)
 		temp := strings.Fields(strings.TrimSpace(userName))
 		if len(userName) == 1 || len(temp) == 0 {
 			userName = ""

@@ -12,7 +12,8 @@ func ChatWriter(m string, time string, user string, conn net.Conn) {
 	ChatMutex.Lock()
 	Chat = append(Chat, Message{body: m, username: user, timestamp: time, sender: conn})
 	ChatMutex.Unlock()
-	ChatSignal.Broadcast()
+	ChatSignal.Signal()
+	// ChatSignal.Broadcast()
 }
 
 func UpdateConnections() {
@@ -31,8 +32,7 @@ func UpdateConnections() {
 		ChatSignal.L.Lock()
 		ChatSignal.Wait()
 		ChatMutex.Lock()
-		ChatSignal.Broadcast()
-
+		// ChatSignal.Broadcast()
 		m := Chat[len(Chat)-1]
 		if len(strings.TrimSpace(m.body)) == 0 {
 			if len(Chat) != 0 {
@@ -45,6 +45,7 @@ func UpdateConnections() {
 			ChatSignal.L.Unlock()
 			continue
 		}
+		GuiChatSignal.Signal()
 		ConnectionsMutex.Lock()
 		var list []string
 		var usersMessage string
@@ -135,12 +136,15 @@ func WelcomeChat(c net.Conn) {
 	}
 }
 
-func InputSanitization(input string) string {
+func InputSanitization(input string) (string, bool) {
 	var result strings.Builder
+	err := false
 	for _, c := range input {
 		if ((c >= 32) && (c <= 127)) || c == '\n' {
 			result.WriteRune(c)
+		} else {
+			err = true
 		}
 	}
-	return result.String()
+	return result.String(), err
 }

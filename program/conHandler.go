@@ -38,7 +38,12 @@ func HandleConnection(connection net.Conn) {
 		if err != nil {
 			return
 		}
-		message = InputSanitization(message)
+		var invalid bool
+		message, invalid = InputSanitization(message)
+		if invalid {
+			message = ""
+			connection.Write([]byte("ERROR: invalid  input!\n"))
+		}
 		if strings.TrimSpace(message) == "/rename" {
 			temp := userName
 			userName, err = GetUserName(connection, reader)

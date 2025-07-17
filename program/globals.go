@@ -3,6 +3,7 @@ package program
 import (
 	"net"
 	"sync"
+	"time"
 )
 
 type Conn struct {
@@ -25,18 +26,30 @@ type Waiter struct {
 func (w *Waiter) Alert() {
 	w.conn.Write([]byte("You are currently in a waitList please hold untill space is available!\n"))
 	w.IsAlerted = true
+	defer RemoveWatier(WaitList, w)
+	go func() {
+		for {
+			_, err := w.conn.Write([]byte("\x00"))
+			if err != nil {
+				WaitList = RemoveWatier(WaitList, w)
+				return
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+	}()
 }
 
 var (
-	Port             = "5050"
+	Port             = "8989"
 	Chat             []Message
 	Connections      []*Conn
 	ChatSignal       = sync.NewCond(&sync.Mutex{})
 	ConnectionSignal = sync.NewCond(&sync.Mutex{})
+	GuiChatSignal    = sync.NewCond(&sync.Mutex{})
 	ChatMutex        sync.Mutex
 	ConnectionsMutex sync.Mutex
 	LastWriter       net.Conn
 	WaitList         []*Waiter
 	WaitMutex        sync.Mutex
-	MaxUsers         = 3
+	MaxUsers         = 10
 )

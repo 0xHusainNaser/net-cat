@@ -99,11 +99,11 @@ func quit(g *gocui.Gui, v *gocui.View) error {
 }
 
 func updateChatView(g *gocui.Gui) {
+	totalLines := 0
 	for {
-		ChatSignal.L.Lock()
-		ChatSignal.Wait()
-		ChatSignal.L.Unlock()
-
+		GuiChatSignal.L.Lock()
+		GuiChatSignal.Wait()
+		GuiChatSignal.L.Unlock()
 		ChatMutex.Lock()
 		g.Update(func(g *gocui.Gui) error {
 			v, err := g.View("chat")
@@ -112,18 +112,20 @@ func updateChatView(g *gocui.Gui) {
 				return err
 			}
 			v.Clear()
-
+			var curMsg string
 			for _, msg := range Chat {
 				if msg.username == "S" {
-					fmt.Fprintf(v, "\033[32m[%s]: %s\033[0m", msg.timestamp, msg.body)
+					curMsg = fmt.Sprintf("[%s]: %s", msg.timestamp, msg.body)
+					fmt.Fprintf(v, "\033[32m%s\033[0m", curMsg)
 				} else {
-					fmt.Fprintf(v, "[%s][%s]: %s", msg.timestamp, msg.username, msg.body)
+					curMsg = fmt.Sprintf("[%s][%s]: %s", msg.timestamp, msg.username, msg.body)
+					fmt.Fprintf(v, curMsg)
 				}
 			}
-
 			// Scroll to the bottom
-			_, y := v.Size()
-			totalLines := len(Chat)
+			h, y := v.Size()
+			// fmt.Fprintf(v, "%d / %d / %d", RoundUp(float64(len(curMsg))/float64(h)), len(Chat), totalLines)
+			totalLines += RoundUp(float64(len(curMsg)) / float64(h))
 			if totalLines > y {
 				v.SetOrigin(0, totalLines-y)
 				v.SetCursor(0, y-1)
@@ -131,7 +133,6 @@ func updateChatView(g *gocui.Gui) {
 				v.SetOrigin(0, 0)
 				v.SetCursor(0, totalLines-1)
 			}
-
 			ChatMutex.Unlock()
 			return nil
 		})
@@ -204,3 +205,12 @@ func UpdateTimestamp(g *gocui.Gui) {
 		time.Sleep(500 * time.Millisecond)
 	}
 }
+
+func RoundUp(x float64) int {
+	if float64(int(x)) == x {
+		return int(x)
+	} else {
+		return int(x) + 1
+	}
+}
+

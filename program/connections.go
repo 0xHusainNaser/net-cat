@@ -45,7 +45,7 @@ func WaitRoom() { // dev
 	for {
 		WaitMutex.Lock()
 		for _, w := range WaitList {
-			if len(Connections) < 3 {
+			if len(Connections) < MaxUsers {
 				go HandleConnection(w.conn)
 				WaitList = RemoveWatier(WaitList, w)
 				ConnectionSignal.L.Lock()
@@ -56,7 +56,7 @@ func WaitRoom() { // dev
 			}
 		}
 		WaitMutex.Unlock()
-		if len(Connections) == 3 {
+		if len(Connections) == MaxUsers {
 			ConnectionSignal.L.Lock()
 			ConnectionSignal.Wait()
 			ConnectionSignal.L.Unlock()
