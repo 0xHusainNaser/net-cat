@@ -12,7 +12,7 @@ func StartServer(args []string) {
 		UsageError()
 	}
 
-	listener, err := net.Listen("tcp", "0.0.0.0:"+Port)
+	listener, err := net.Listen("tcp", HOST+":"+Port)
 	Check(err, "ERROR: faild to initiate server")
 	defer listener.Close()
 	// fmt.Println("listening on", HOST+":"+Port, fmt.Sprintf(", Use netcat to join: 'nc %s %s'", HOST, Port))
